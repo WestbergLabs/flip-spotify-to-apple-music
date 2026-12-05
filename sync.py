@@ -421,8 +421,11 @@ def run():
             new = [x for x in new if x not in bad]
             added_total += len(new); save(CACHE, cache)
             if new:
-                items = fetch_have(api, pid); got = {i["id"] for i in items if i["id"]}
-                dropped = [x for x in new if x not in got and not in_playlist(*next(((t, a) for t, a, _ in tr if key_of(t, a) == newkey[x]), ("", [])), index_items(items)[1])]
+                for attempt in range(6):   # Apple can take a few seconds to show newly added songs, so wait before deciding any were ignored
+                    items = fetch_have(api, pid); got = {i["id"] for i in items if i["id"]}
+                    dropped = [x for x in new if x not in got and not in_playlist(*next(((t, a) for t, a, _ in tr if key_of(t, a) == newkey[x]), ("", [])), index_items(items)[1])]
+                    if not dropped: break
+                    if attempt < 5: time.sleep(8)
                 for x in dropped: cache[newkey[x]] = None   # Apple ignored the add (song not streamable here): treat as unmatched
                 if dropped: print(f"  {name}: Apple silently ignored {len(dropped)} adds (not streamable in the US store); treating them as unmatched", flush=True); save(CACHE, cache)
             if full:   # keep the reviewed "not on Apple Music" list in step with Spotify and the cache
