@@ -1,5 +1,5 @@
 # Spotify playlist(s) -> Apple Music library playlist(s). Additive: adds new tracks only.
-# Usage: python sync.py [--limit N] [--name "X" --only ID] [--only ID] [--no-search] [--audit-only] [--retry-all] [--confirm-unavailable] [--help]
+# Usage: python sync.py [--limit N] [--name "X" --only ID] [--only ID] [--no-search] [--audit-only] [--retry-all] [--confirm-unavailable] [--status] [--help]
 # Config: playlists.txt (one Spotify link per line) or playlists.json, in the project folder (Docker: /data)
 import csv, difflib, json, os, re, sys, time, unicodedata, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -21,11 +21,12 @@ USAGE = """Usage: python sync.py [options]
   --name "X"             name the Apple playlist X (use together with --only)
   --no-search            skip Apple text search and last-resort sources (if Apple is rate-limiting you)
   --audit-only           read-only check of Spotify against your Apple playlists; changes nothing
+  --status               instant summary of the last run (no network, no login needed)
   --retry-all            ignore the "already tried within 4 weeks" memory
   --confirm-unavailable  mark everything on the review list as reviewed (after reading unavailable_review.csv)
   -h, --help             this text"""
 args = sys.argv[1:]
-_FLAGS = {"--limit": 1, "--name": 1, "--only": 1, "--no-search": 0, "--retry-all": 0, "--audit-only": 0, "--confirm-unavailable": 0, "--help": 0, "-h": 0}
+_FLAGS = {"--limit": 1, "--name": 1, "--only": 1, "--no-search": 0, "--retry-all": 0, "--audit-only": 0, "--status": 0, "--confirm-unavailable": 0, "--help": 0, "-h": 0}
 if "-h" in args or "--help" in args: print(USAGE); sys.exit(0)
 _i = 0
 while _i < len(args):   # reject typos: a misspelled flag must not silently start a full sync
@@ -436,7 +437,19 @@ def run():
     # DOWN only for a crash or an unexpected MISSING song; songs merely waiting for your review are a note, not an alarm
     notify("down" if (missing_total and full) else "up", f"added {added_total}" + (f", {bad_total} songs need review" if bad_total else ""))
 
+def show_status():
+    """What the last run did, from files already on disk (no network, no login)."""
+    p = os.path.join(DATA, "last_run.txt")
+    print(open(p, encoding="utf8").read().strip() if os.path.exists(p) else "No run recorded yet.")
+    known = load(AUDIT, {})
+    for a in known.values(): print(f"{a['name']}: {a['IN']} of {a['total']} songs in Apple Music, {a['PENDING'] + a['MISSING']} not matched")
+    try: ids = [c["spotify_id"] for c in read_playlists()]
+    except SystemExit: return
+    for i in ids:
+        if i not in known: print(f"{i}: in your list, waiting for its first sync")
+
 if __name__ == "__main__":
+    if "--status" in args: show_status(); sys.exit(0)
     if "--confirm-unavailable" in args:   # after reading unavailable_review.csv: accept everything still unmatched as truly not on Apple Music
         u = load(UNAV, {}); n = 0
         for v in u.values():

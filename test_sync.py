@@ -61,4 +61,10 @@ r = cli("--limt", "3"); assert r.returncode != 0 and "Unknown option" in r.stder
 r = cli("--limit"); assert r.returncode != 0 and "needs a value" in r.stderr
 r = cli("--limit", "abc"); assert r.returncode != 0 and "whole number" in r.stderr
 
+# --- --status needs no network or login and says what it knows
+with tempfile.TemporaryDirectory() as d:
+    open(os.path.join(d, "last_run.txt"), "w").write("2026-12-12 02:14 UP: added 12" + chr(10))
+    r = subprocess.run([sys.executable, os.path.join(HERE, "sync.py"), "--status"], capture_output=True, text=True, env={**os.environ, "DATA_DIR": d})
+    assert r.returncode == 0 and "UP: added 12" in r.stdout, (r.stdout, r.stderr)
+
 print("all checks passed")
