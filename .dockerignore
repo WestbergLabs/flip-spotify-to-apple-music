@@ -1,0 +1,9 @@
+.venv
+data
+.env
+*.json
+!playlists.example.txt
+covers
+__pycache__
+README.old.md
+*.log

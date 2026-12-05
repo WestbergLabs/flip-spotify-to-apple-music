@@ -1,0 +1,9 @@
+# Your playlists: one public Spotify playlist link per line.
+# Paste the link as Spotify gives it (Share > Copy link to playlist). Lines starting with # are ignored.
+# Optional: add  | Name  after a link to choose the Apple playlist name (otherwise Spotify's name is used).
+# Replace the four example lines below with your own playlists.
+
+https://open.spotify.com/playlist/4YMkH66qLTZGyir5R8ZCia
+https://open.spotify.com/playlist/4jTPa7sstcbdqyRWmpksVD
+https://open.spotify.com/playlist/2cBCvZ0xcH5acXN47Owryg
+https://open.spotify.com/playlist/12VNkJK6NhzF95UIO2rLAe

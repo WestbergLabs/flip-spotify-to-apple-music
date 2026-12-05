@@ -1,0 +1,13 @@
+# Sync:        docker compose run --rm sync
+# Audit only:  docker compose run --rm sync python sync.py --audit-only
+# Needs ./data/playlists.txt and ./data/state.json (made on your computer with login.py).
+# Optional settings (NOTIFY_URL, KUMA_PUSH, TZ) go in a .env file, see .env.example.
+services:
+  sync:
+    build: .
+    volumes:
+      - ./data:/data   # all state + cache: playlists.txt, state.json (your Apple login), cache.json, audit.txt ...
+    environment:
+      - KUMA_PUSH=${KUMA_PUSH:-}
+      - NOTIFY_URL=${NOTIFY_URL:-}
+      - TZ=${TZ:-UTC}

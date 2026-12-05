@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+data/
+.env
+# runtime files (your login + caches) when running without Docker
+state.json
+playlists.txt
+playlists.json
+cache.json
+isrc.json
+mb_done.json
+tried.json
+artist_cache.json
+counts.json
+audit.json
+audit.txt
+unavailable.json
+unavailable_review.csv
+misses.txt
+*.log
+last_run.txt
