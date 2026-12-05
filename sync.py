@@ -279,7 +279,12 @@ def run():
             if want and len(tr) < 0.99 * want: sys.exit(f"Spotify only showed {len(tr)} of {want} songs for {pid}. Nothing was changed; run again in a few minutes.")
         if not tr: sys.exit(f"No songs found for Spotify playlist {pid}. Is it public, and is the link right?")
         counts[pid] = len(tr); save(COUNTS, counts); return title, tr
-    lists = {pl["spotify_id"]: scrape(pl["spotify_id"]) for pl in cfg}  # id -> (title, tracks)  # before Apple's playwright (no nesting)
+    lists, failed = {}, []   # id -> (title, tracks); scraped before Apple's playwright (no nesting)
+    for pl in list(cfg):     # one unreadable playlist must not stop the others
+        try: lists[pl["spotify_id"]] = scrape(pl["spotify_id"])
+        except SystemExit as e:
+            print(f"  skipping {pl['spotify_id']}: {e.code}", flush=True); failed.append(f"{pl['spotify_id']}: {e.code}"); cfg.remove(pl)
+    if not cfg: sys.exit("; ".join(failed))
     if not cache: print("First run: this can take hours for big playlists. It is safe to stop (Ctrl+C) and run again; progress is saved.", flush=True)
     # Phase 1 (fast, no Apple): ISRCs from Deezer for every track we have no Apple match for yet
     isrcs = load(ISRCS, {})
@@ -435,7 +440,7 @@ def run():
         if not AUDIT_ONLY: write_reports(aud, unav)
         b.close()
     # DOWN only for a crash or an unexpected MISSING song; songs merely waiting for your review are a note, not an alarm
-    notify("down" if (missing_total and full) else "up", f"added {added_total}" + (f", {bad_total} songs need review" if bad_total else ""))
+    notify("down" if ((missing_total and full) or failed) else "up", f"added {added_total}" + (f", {bad_total} songs need review" if bad_total else "") + ("; COULD NOT READ: " + "; ".join(failed) if failed else ""))
 
 def show_status():
     """What the last run did, from files already on disk (no network, no login)."""
