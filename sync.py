@@ -324,7 +324,7 @@ def run():
                 if st != 429: return st, j
                 print(f"  rate limited, waiting {60 * 2 ** i}s", flush=True); time.sleep(60 * 2 ** i)
             save(CACHE, cache); raise RateLimited("Apple rate limit (429); rerun later, progress is saved")
-        added_total = 0; bad_total = 0; full = not (LIMIT or NAME or NOSEARCH)
+        added_total = 0; bad_total = 0; missing_total = 0; full = not (LIMIT or NAME or NOSEARCH)
         unav = load(UNAV, {}); tried = load(TRIED, {}); aud = load(AUDIT, {})
         for pl in cfg:
             title, tr = lists[pl["spotify_id"]]
@@ -429,11 +429,12 @@ def run():
                         unav[k] = {"title": t, "artists": a, "playlist": name, "uri": uri, "reviewed": False}
                 save(UNAV, unav)
             res = audit(tr, items, cache, unav); aud[pl["spotify_id"]] = dict(res, name=name); save(AUDIT, aud)
-            bad_total += res["MISSING"] + res["PENDING"]
+            bad_total += res["MISSING"] + res["PENDING"]; missing_total += res["MISSING"]
             print(f"{name}: {len(tr)} on Spotify, {len(new)} added | audit: {res['total']} unique = IN {res['IN']} + UNAVAILABLE {res['UNAVAILABLE']} + PENDING {res['PENDING']} + MISSING {res['MISSING']}; extra {len(res['extra'])}, dups {res['dups']}", flush=True)
         if not AUDIT_ONLY: write_reports(aud, unav)
         b.close()
-    notify("down" if (bad_total and full) else "up", f"added {added_total}" + (f", missing/pending {bad_total}" if bad_total else ""))   # anything missing or awaiting review = not 1-for-1 yet
+    # DOWN only for a crash or an unexpected MISSING song; songs merely waiting for your review are a note, not an alarm
+    notify("down" if (missing_total and full) else "up", f"added {added_total}" + (f", {bad_total} songs need review" if bad_total else ""))
 
 if __name__ == "__main__":
     if "--confirm-unavailable" in args:   # after reading unavailable_review.csv: accept everything still unmatched as truly not on Apple Music

@@ -118,14 +118,14 @@ You do not need any monitoring tool. Every run leaves a one-line summary in `las
 ```bash
 NOTIFY_URL="https://ntfy.sh/your-secret-topic-name" docker compose run --rm -T sync
 ```
-You get a message when a run crashes (for example `Apple session expired`) or when songs are missing or waiting for your review. Any service that accepts a plain-text HTTP POST works the same way. With Docker you can also put `NOTIFY_URL=...` in the `.env` file (see `.env.example`).
+You get a message when a run crashes (for example `Apple session expired`) or when a song is unexpectedly missing. Any service that accepts a plain-text HTTP POST works the same way. With Docker you can also put `NOTIFY_URL=...` in the `.env` file (see `.env.example`).
 
 **Uptime Kuma (only if you already run it).** Add a monitor of type **Push**, copy its push URL (it contains a secret token), and set `KUMA_PUSH="http://YOUR-KUMA-HOST/api/push/YOUR-TOKEN"` the same way. Set the monitor's interval to about 8 days so a run that never happens also alerts you.
 
 What a run reports:
-- **UP** when the run finishes and nothing is missing or pending.
+- **UP** when the run finishes. If some songs could not be matched, the message says so (for example "3 songs need review"), but that is a note and not an alarm.
 - **DOWN** if the run crashes, with a short error message.
-- **DOWN** after a full run if any song is MISSING or still PENDING your review (see [USAGE.md](USAGE.md#the-review-workflow)). Test runs with `--limit`, `--name` or `--no-search` do not report this.
+- **DOWN** after a full run only if a song is MISSING, which should never happen (see [USAGE.md](USAGE.md#the-review-workflow)). Songs waiting for your review never trigger DOWN. Test runs with `--limit`, `--name` or `--no-search` do not report this.
 
 Without Docker, put the variable in front of `.venv/bin/python sync.py` in the cron line.
 

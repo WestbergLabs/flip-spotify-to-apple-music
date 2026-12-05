@@ -28,7 +28,7 @@ Find the message you see in the left column. Run commands from the project folde
 | `Host system is missing dependencies to run browsers`, or `error while loading shared libraries` (`libnss3`, `libglib-2.0`, `libatomic.so.1`) on Linux | A fresh Linux install lacks libraries Chromium and Playwright need | Run `sudo apt install -y libatomic1`, then `sudo .venv/bin/playwright install-deps chromium`. In Docker, run `docker compose build --no-cache` |
 | `login.py` fails with `Missing X server or $DISPLAY` (Linux or server) | There is no screen to show the browser | Run `login.py` on your own computer instead and copy `state.json` over |
 | Nothing happens on schedule | The computer was asleep, or the schedule line is wrong | Check `sync.log` (cron). Check the path in the cron line. On Windows, Task Scheduler, find `SpotifyAppleSync` and look at Last Run Result |
-| `last_run.txt` or your alert says DOWN | Either the run crashed, or songs are still MISSING/PENDING | The message says which. For PENDING, do the [review workflow](USAGE.md#the-review-workflow) |
+| `last_run.txt` or your alert says DOWN | The run crashed, or a song is unexpectedly MISSING | The message says which. "N songs need review" on an UP line is only a note: do the [review workflow](USAGE.md#the-review-workflow) when you like |
 
 ## Still stuck?
 
