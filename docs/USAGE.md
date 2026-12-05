@@ -13,6 +13,8 @@ Run every command from the project folder, with the Python environment active (s
 | `--no-search` | Skip Apple text search and the last-resort sources. Only ISRC matches | Apple is rate limiting you (429) |
 | `--audit-only` | Read-only check of Spotify against Apple. Changes nothing | You want a fresh, full check |
 | `--status` | Instant summary of the last run from files on disk (no network, no login) | You just want to see how the last run went |
+| `--list` | The playlists in your list and the names they got | You want to see what you are syncing |
+| `--forget LINK_OR_ID` | Clears the status and review-list records of a playlist you removed from `playlists.txt` | After you stop syncing a playlist. The Apple playlist stays; delete it in the Music app |
 | `--retry-all` | Ignore the "already tried in the last 4 weeks" memory and retry every unmatched song with every source | After you update the project, or when you think songs should match now. Slow |
 | `--confirm-unavailable` | Mark every song on the review list as reviewed | You finished the review workflow below |
 

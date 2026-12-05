@@ -67,4 +67,14 @@ with tempfile.TemporaryDirectory() as d:
     r = subprocess.run([sys.executable, os.path.join(HERE, "sync.py"), "--status"], capture_output=True, text=True, env={**os.environ, "DATA_DIR": d})
     assert r.returncode == 0 and "UP: added 12" in r.stdout, (r.stdout, r.stderr)
 
+# --- stop syncing a playlist: its records go, the others stay
+with tempfile.TemporaryDirectory() as d:
+    sync.DATA = d; A, B = "4YMkH66qLTZGyir5R8ZCia", "4jTPa7sstcbdqyRWmpksVD"
+    open(os.path.join(d, "playlists.txt"), "w").write(f"https://open.spotify.com/playlist/{A}" + chr(10))
+    sync.save(sync.AUDIT, {A: {"name": "A list", "IN": 1, "UNAVAILABLE": 0, "total": 2, "PENDING": 1, "MISSING": 0, "MISSING_list": [], "PENDING_list": [], "extra": [], "dups": 0, "collisions": 0},
+                           B: {"name": "Gone list", "IN": 1, "UNAVAILABLE": 0, "total": 1, "PENDING": 0, "MISSING": 0, "MISSING_list": [], "PENDING_list": [], "extra": [], "dups": 0, "collisions": 0}})
+    sync.save(sync.UNAV, {"x|y": {"title": "x", "artists": ["y"], "playlist": "Gone list", "uri": "spotify:track:1", "reviewed": False}})
+    sync.forget(B)
+    assert B not in sync.load(sync.AUDIT, {}) and A in sync.load(sync.AUDIT, {}) and sync.load(sync.UNAV, {}) == {}
+
 print("all checks passed")
