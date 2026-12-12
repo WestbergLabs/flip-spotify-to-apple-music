@@ -14,8 +14,8 @@ Find the message you see in the left column. Run commands from the project folde
 | `rate limited, waiting 60s` (then 120s, 240s, 480s) | Apple is throttling search | Wait. The tool retries. If it gives up (`Apple rate limit (429); rerun later, progress is saved`), rerun in an hour, or run `python sync.py --no-search` to do only the fast ISRC matching |
 | `AssertionError: (500, ...)` when adding songs | Apple's server failed on that request | Try again later. If a very large playlist keeps failing, delete the playlist in the Music app and run again |
 | `AssertionError: (401, ...)` or `(403, ...)` | Apple rejected the login | Same as session expired: run `python login.py` again |
-| `Apple silently ignored N adds (not streamable in the US store)` | Apple refused some songs (metadata-only or not playable). | Normal. The tool treats them as unmatched and they appear in the review list |
-| Songs missing from the Apple playlist | Not every song exists on Apple Music, or none of the sources found it | Open `audit.txt` and `unavailable_review.csv`. Search the song on Apple Music; if you find it, add it by hand. Then see [USAGE.md](USAGE.md#the-review-workflow) |
+| `Apple silently ignored N adds (not streamable in the US store)` | Apple refused some songs (metadata-only or not playable). | Normal. The tool treats them as unmatched and they are counted as not found |
+| Songs missing from the Apple playlist | Not every song exists on Apple Music, or none of the sources found it | Open `audit.txt` and `not_found.csv`. Search the song on Apple Music; if you find it, add it by hand. See [USAGE.md](USAGE.md#songs-not-found-on-apple-music) |
 | Songs still missing after you improved something or updated the project | The tool remembers failed lookups for 4 weeks | Run `python sync.py --retry-all` (slow) |
 | Duplicates in a playlist (`dups` is above 0 in the audit line) | Apple's API cannot remove songs | Delete that playlist in the Music app, then run `python sync.py`. It rebuilds the playlist clean from `cache.json` in a few minutes |
 | `extra N` in the audit line | Songs in your Apple playlist that are not (or no longer) on Spotify | Normal. The tool never deletes songs. Remove them by hand if you want |
@@ -28,7 +28,7 @@ Find the message you see in the left column. Run commands from the project folde
 | `Host system is missing dependencies to run browsers`, or `error while loading shared libraries` (`libnss3`, `libglib-2.0`, `libatomic.so.1`) on Linux | A fresh Linux install lacks libraries Chromium and Playwright need | Run `sudo apt install -y libatomic1`, then `sudo .venv/bin/playwright install-deps chromium`. In Docker, run `docker compose build --no-cache` |
 | `login.py` fails with `Missing X server or $DISPLAY` (Linux or server) | There is no screen to show the browser | Run `login.py` on your own computer instead and copy `state.json` over |
 | Nothing happens on schedule | The computer was asleep, or the schedule line is wrong | Check `sync.log` (cron). Check the path in the cron line. On Windows, Task Scheduler, find `SpotifyAppleSync` and look at Last Run Result |
-| `last_run.txt` or your alert says DOWN | The run crashed, or a song is unexpectedly MISSING | The message says which. "N songs need review" on an UP line is only a note: do the [review workflow](USAGE.md#the-review-workflow) when you like |
+| `last_run.txt` or your alert says DOWN | The run crashed, or a song is unexpectedly MISSING | The message says which. "N songs not found on Apple Music" on an UP line is only a note, nothing to do |
 
 ## Still stuck?
 

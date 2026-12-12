@@ -1,5 +1,5 @@
 # Spotify playlist(s) -> Apple Music library playlist(s). Additive: adds new tracks only.
-# Usage: python sync.py [--limit N] [--name "X" --only ID] [--only ID] [--no-search] [--audit-only] [--retry-all] [--confirm-unavailable] [--status] [--list] [--forget ID] [--help]
+# Usage: python sync.py [--limit N] [--name "X" --only ID] [--only ID] [--no-search] [--audit-only] [--retry-all] [--status] [--list] [--forget ID] [--help]
 # Config: playlists.txt (one Spotify link per line) or playlists.json, in the project folder (Docker: /data)
 import csv, difflib, json, os, re, sys, time, unicodedata, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -25,10 +25,9 @@ USAGE = """Usage: python sync.py [options]
   --list                 the playlists in your list, with the names they got
   --forget ID_OR_LINK    clean up the records of a playlist you removed from your list (the Apple playlist itself stays)
   --retry-all            ignore the "already tried within 4 weeks" memory
-  --confirm-unavailable  mark everything on the review list as reviewed (after reading unavailable_review.csv)
   -h, --help             this text"""
 args = sys.argv[1:]
-_FLAGS = {"--limit": 1, "--name": 1, "--only": 1, "--no-search": 0, "--retry-all": 0, "--audit-only": 0, "--status": 0, "--list": 0, "--forget": 1, "--confirm-unavailable": 0, "--help": 0, "-h": 0}
+_FLAGS = {"--limit": 1, "--name": 1, "--only": 1, "--no-search": 0, "--retry-all": 0, "--audit-only": 0, "--status": 0, "--list": 0, "--forget": 1, "--help": 0, "-h": 0}
 if "-h" in args or "--help" in args: print(USAGE); sys.exit(0)
 _i = 0
 while _i < len(args):   # reject typos: a misspelled flag must not silently start a full sync
@@ -227,15 +226,14 @@ def artist_tracks(api, artist, acache):
     return out
 
 def audit(tr, items, cache, unav):
-    """1-for-1 check: every unique Spotify track is IN the Apple playlist, UNAVAILABLE (reviewed), PENDING review, or MISSING."""
-    ids, byname = index_items(items); res = {"IN": 0, "UNAVAILABLE": 0, "PENDING": 0, "MISSING": 0, "MISSING_list": [], "PENDING_list": []}
+    """1-for-1 check: every unique Spotify track is IN the Apple playlist, NOT FOUND on Apple Music (kept as PENDING internally), or MISSING (a bug)."""
+    ids, byname = index_items(items); res = {"IN": 0, "PENDING": 0, "MISSING": 0, "MISSING_list": [], "PENDING_list": []}
     seen = {}
     for t, a, uri in tr:
         if uri in seen: continue
         k = seen[uri] = key_of(t, a); u = unav.get(k)
         line = f"{t} - {', '.join(a)}  https://open.spotify.com/track/{(uri or '').split(':')[-1]}"
         if (cache.get(k) and cache[k] in ids) or in_playlist(t, a, byname): st = "IN"
-        elif u and u.get("reviewed"): st = "UNAVAILABLE"
         elif u: st = "PENDING"
         else: st = "MISSING"
         res[st] += 1
@@ -253,13 +251,13 @@ def audit(tr, items, cache, unav):
 def write_reports(aud, unav):
     L = []
     for a in aud.values():
-        L.append(f"== {a['name']}: {a['total']} unique Spotify tracks = IN {a['IN']} + UNAVAILABLE {a['UNAVAILABLE']} + PENDING {a['PENDING']} + MISSING {a['MISSING']}   (extra in Apple {len(a['extra'])}, duplicates {a['dups']}, key collisions {a['collisions']})")
-        L += [f"  MISSING: {x}" for x in a["MISSING_list"]] + [f"  PENDING: {x}" for x in a["PENDING_list"]] + [f"  EXTRA (in Apple, not on Spotify): {x}" for x in a["extra"]] + [f"  SAME SONG TWICE ON SPOTIFY (one Apple entry covers both): {x}" for x in a.get("collision_list", [])]
+        L.append(f"== {a['name']}: {a['total']} unique Spotify tracks = IN {a['IN']} + NOT FOUND {a['PENDING']} + MISSING {a['MISSING']}   (extra in Apple {len(a['extra'])}, duplicates {a['dups']}, key collisions {a['collisions']})")
+        L += [f"  MISSING: {x}" for x in a["MISSING_list"]] + [f"  NOT FOUND: {x}" for x in a["PENDING_list"]] + [f"  EXTRA (in Apple, not on Spotify): {x}" for x in a["extra"]] + [f"  SAME SONG TWICE ON SPOTIFY (one Apple entry covers both): {x}" for x in a.get("collision_list", [])]
     open(os.path.join(DATA, "audit.txt"), "w", encoding="utf8").write("\n".join(L) + "\n")
-    with open(os.path.join(DATA, "unavailable_review.csv"), "w", encoding="utf8", newline="") as f:
-        w = csv.writer(f); w.writerow(["reviewed", "title", "artists", "playlist", "spotify_link", "apple_search_link"])
+    with open(os.path.join(DATA, "not_found.csv"), "w", encoding="utf8", newline="") as f:
+        w = csv.writer(f); w.writerow(["title", "artists", "playlist", "spotify_link", "apple_search_link"])
         for v in unav.values():
-            w.writerow([v.get("reviewed", False), v["title"], ", ".join(v["artists"]), v["playlist"], "https://open.spotify.com/track/" + v["uri"].split(":")[-1],
+            w.writerow([v["title"], ", ".join(v["artists"]), v["playlist"], "https://open.spotify.com/track/" + v["uri"].split(":")[-1],
                         "https://music.apple.com/us/search?term=" + urllib.parse.quote(v["title"] + " " + " ".join(v["artists"][:1]))])
 
 def run():
@@ -418,7 +416,7 @@ def run():
                         else: check(st, j)
                 else: check(st, j)
                 time.sleep(0.5)
-            for x in bad: cache[newkey[x]] = None   # treated as unmatched (shows up for review)
+            for x in bad: cache[newkey[x]] = None   # treated as unmatched (shows up as not found)
             if bad: print(f"  {name}: Apple refused {len(bad)} songs (error 500); treating them as unmatched", flush=True)
             new = [x for x in new if x not in bad]
             added_total += len(new); save(CACHE, cache)
@@ -430,22 +428,22 @@ def run():
                     if attempt < 5: time.sleep(8)
                 for x in dropped: cache[newkey[x]] = None   # Apple ignored the add (song not streamable here): treat as unmatched
                 if dropped: print(f"  {name}: Apple silently ignored {len(dropped)} adds (not streamable in the US store); treating them as unmatched", flush=True); save(CACHE, cache)
-            if full:   # keep the reviewed "not on Apple Music" list in step with Spotify and the cache
+            if full:   # keep the "not found on Apple Music" list in step with Spotify and the cache
                 cur = {key_of(t, a) for t, a, _ in tr}
                 for k in [k for k, u in unav.items() if u["playlist"] == name and (k not in cur or cache.get(k))]: del unav[k]
                 _, byname = index_items(items)
                 for t, a, uri in tr:
                     k = key_of(t, a)
                     if not cache.get(k) and k not in unav and not in_playlist(t, a, byname):
-                        unav[k] = {"title": t, "artists": a, "playlist": name, "uri": uri, "reviewed": False}
+                        unav[k] = {"title": t, "artists": a, "playlist": name, "uri": uri}
                 save(UNAV, unav)
             res = audit(tr, items, cache, unav); aud[pl["spotify_id"]] = dict(res, name=name); save(AUDIT, aud)
             bad_total += res["MISSING"] + res["PENDING"]; missing_total += res["MISSING"]
-            print(f"{name}: {len(tr)} on Spotify, {len(new)} added | audit: {res['total']} unique = IN {res['IN']} + UNAVAILABLE {res['UNAVAILABLE']} + PENDING {res['PENDING']} + MISSING {res['MISSING']}; extra {len(res['extra'])}, dups {res['dups']}", flush=True)
+            print(f"{name}: {len(tr)} on Spotify, {len(new)} added | audit: {res['total']} unique = IN {res['IN']} + NOT FOUND {res['PENDING']} + MISSING {res['MISSING']}; extra {len(res['extra'])}, dups {res['dups']}", flush=True)
         if not AUDIT_ONLY: write_reports(aud, unav)
         b.close()
-    # DOWN only for a crash or an unexpected MISSING song; songs merely waiting for your review are a note, not an alarm
-    notify("down" if ((missing_total and full) or failed) else "up", f"added {added_total}" + (f", {bad_total} songs need review" if bad_total else "") + ("; COULD NOT READ: " + "; ".join(failed) if failed else ""))
+    # DOWN only for a crash or an unexpected MISSING song; songs not found on Apple Music are a note, not an alarm
+    notify("down" if ((missing_total and full) or failed) else "up", f"added {added_total}" + (f", {bad_total} songs not found on Apple Music" if bad_total else "") + ("; COULD NOT READ: " + "; ".join(failed) if failed else ""))
 
 def show_status():
     """What the last run did, from files already on disk (no network, no login)."""
@@ -456,31 +454,26 @@ def show_status():
     except SystemExit: ids = list(known)
     for i in ids:   # only playlists still in your list (a removed one is not shown)
         a = known.get(i)
-        print(f"{a['name']}: {a['IN']} of {a['total']} songs in Apple Music, {a['PENDING'] + a['MISSING']} not matched" if a else f"{i}: in your list, waiting for its first sync")
+        print(f"{a['name']}: {a['IN']} of {a['total']} songs in Apple Music, {a['PENDING'] + a['MISSING']} not found on Apple Music" if a else f"{i}: in your list, waiting for its first sync")
 
 def show_list():
     known = load(AUDIT, {})
     for c in read_playlists(): print(c["spotify_id"], known.get(c["spotify_id"], {}).get("name", "(not synced yet)"))
 
 def forget(pid):
-    """After you take a playlist out of your list: drop its status and review-list records. The Apple playlist stays (Apple's API cannot delete it)."""
+    """After you take a playlist out of your list: drop its status and not-found records. The Apple playlist stays (Apple's API cannot delete it)."""
     pid = spotify_id(pid) or pid
     aud = load(AUDIT, {}); a = aud.pop(pid, None); name = a["name"] if a else None; save(AUDIT, aud)
     counts = load(COUNTS, {}); counts.pop(pid, None); save(COUNTS, counts)
     unav = load(UNAV, {}); gone = [k for k, u in unav.items() if name and u.get("playlist") == name]
     for k in gone: del unav[k]
     save(UNAV, unav); write_reports(aud, unav)
-    print(f"Forgot {name or pid}: removed its status entry and {len(gone)} songs from the review list. The playlist in Apple Music stays; delete it there if you want it gone.")
+    print(f"Forgot {name or pid}: removed its status entry and {len(gone)} songs from the not-found list. The playlist in Apple Music stays; delete it there if you want it gone.")
 
 if __name__ == "__main__":
     if "--status" in args: show_status(); sys.exit(0)
     if "--list" in args: show_list(); sys.exit(0)
     if "--forget" in args: forget(args[args.index("--forget") + 1]); sys.exit(0)
-    if "--confirm-unavailable" in args:   # after reading unavailable_review.csv: accept everything still unmatched as truly not on Apple Music
-        u = load(UNAV, {}); n = 0
-        for v in u.values():
-            if not v.get("reviewed"): v["reviewed"] = True; v["reviewed_on"] = time.strftime("%Y-%m-%d"); n += 1
-        save(UNAV, u); print(f"marked {n} songs as reviewed-unavailable"); sys.exit()
     try: run()
     except BaseException as e:
         if not isinstance(e, SystemExit) or e.code not in (None, 0): notify("down", str(e.code if isinstance(e, SystemExit) else e))

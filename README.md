@@ -25,7 +25,7 @@ Built for fans of the [The Real Hip-Hop](https://www.facebook.com/groups/1076753
 - Remove songs. Apple's API cannot do it (see the duplicates tip in [Troubleshooting](docs/TROUBLESHOOTING.md)).
 - Set playlist cover art. Apple's API cannot do it; you set covers by hand ([how](#cover-art)).
 - Work with private Spotify playlists.
-- Find songs Apple Music does not have. They are listed for your review.
+- Find songs Apple Music does not have. They are counted and listed in `not_found.csv`; nothing for you to do.
 
 > **Tested on Windows 10 and Debian Linux** (a fresh install, and the Docker image: it builds, starts a browser and reads Spotify). **macOS is untested.** Python and Playwright run on macOS, so it should work, but the macOS steps in the guides are written, not verified. If you try it on a Mac, please open an issue and say what happened. The Apple sign-in itself needs a real account, so it was only tested on the author's own.
 
@@ -121,17 +121,16 @@ Apple's search is slow and rate-limited, so cheaper sources are asked first. Eac
 After each playlist, one line shows where every unique Spotify song landed:
 
 ```
-The Real Hip Hop: 2020's: 1299 on Spotify, 0 added | audit: 1299 unique = IN 1245 + UNAVAILABLE 0 + PENDING 54 + MISSING 0; extra 0, dups 0
+The Real Hip Hop: 2020's: 1299 on Spotify, 0 added | audit: 1299 unique = IN 1245 + NOT FOUND 54 + MISSING 0; extra 0, dups 0
 ```
 
 | Bucket | Meaning |
 |---|---|
 | **IN** | In your Apple playlist |
-| **PENDING** | No Apple match found; waiting for your review |
-| **UNAVAILABLE** | You reviewed it and accepted it is not on Apple Music |
+| **NOT FOUND** | No Apple match found by any method, most likely not on Apple Music |
 | **MISSING** | Unexpected. Take a look |
 
-The buckets always add up to the Spotify total. Details, the review files and the `--audit-only` check are in [docs/USAGE.md](docs/USAGE.md).
+The buckets always add up to the Spotify total. Details, the output files and the `--audit-only` check are in [docs/USAGE.md](docs/USAGE.md).
 
 ## Cover art
 
@@ -154,7 +153,7 @@ Apple's API cannot set playlist covers, so if you want one, set it by hand once 
 |---|---|
 | [docs/SETUP-LOCAL.md](docs/SETUP-LOCAL.md) | Detailed setup and scheduling on your own computer |
 | [docs/SETUP-SERVER.md](docs/SETUP-SERVER.md) | Docker setup, copying your session, failure alerts |
-| [docs/USAGE.md](docs/USAGE.md) | Command-line options, audit files, the review workflow |
+| [docs/USAGE.md](docs/USAGE.md) | Command-line options, audit files, songs not found |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Error messages and fixes |
 
 ## License

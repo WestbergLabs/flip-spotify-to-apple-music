@@ -123,9 +123,9 @@ You get a message when a run crashes (for example `Apple session expired`) or wh
 **Uptime Kuma (only if you already run it).** Add a monitor of type **Push**, copy its push URL (it contains a secret token), and set `KUMA_PUSH="http://YOUR-KUMA-HOST/api/push/YOUR-TOKEN"` the same way. Set the monitor's interval to about 8 days so a run that never happens also alerts you.
 
 What a run reports:
-- **UP** when the run finishes. If some songs could not be matched, the message says so (for example "3 songs need review"), but that is a note and not an alarm.
+- **UP** when the run finishes. If some songs could not be matched, the message says so (for example "3 songs not found on Apple Music"), but that is a note and not an alarm.
 - **DOWN** if the run crashes, with a short error message.
-- **DOWN** after a full run only if a song is MISSING, which should never happen (see [USAGE.md](USAGE.md#the-review-workflow)). Songs waiting for your review never trigger DOWN. Test runs with `--limit`, `--name` or `--no-search` do not report this.
+- **DOWN** after a full run only if a song is MISSING, which should never happen (see [USAGE.md](USAGE.md#songs-not-found-on-apple-music)). Songs not found on Apple Music never trigger DOWN. Test runs with `--limit`, `--name` or `--no-search` do not report this.
 
 Without Docker, put the variable in front of `.venv/bin/python sync.py` in the cron line.
 

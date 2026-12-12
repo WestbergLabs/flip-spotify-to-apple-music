@@ -14,9 +14,8 @@ Run every command from the project folder, with the Python environment active (s
 | `--audit-only` | Read-only check of Spotify against Apple. Changes nothing | You want a fresh, full check |
 | `--status` | Instant summary of the last run from files on disk (no network, no login) | You just want to see how the last run went |
 | `--list` | The playlists in your list and the names they got | You want to see what you are syncing |
-| `--forget LINK_OR_ID` | Clears the status and review-list records of a playlist you removed from `playlists.txt` | After you stop syncing a playlist. The Apple playlist stays; delete it in the Music app |
+| `--forget LINK_OR_ID` | Clears the status and not-found records of a playlist you removed from `playlists.txt` | After you stop syncing a playlist. The Apple playlist stays; delete it in the Music app |
 | `--retry-all` | Ignore the "already tried in the last 4 weeks" memory and retry every unmatched song with every source | After you update the project, or when you think songs should match now. Slow |
-| `--confirm-unavailable` | Mark every song on the review list as reviewed | You finished the review workflow below |
 
 Examples:
 ```bash
@@ -25,10 +24,7 @@ python sync.py --only 4YMkH66qLTZGyir5R8ZCia
 ```bash
 python sync.py --audit-only
 ```
-```bash
-python sync.py --confirm-unavailable
-```
-`--limit`, `--name` and `--no-search` count as test runs: they do not update the review list and they never send a "down" alert for missing songs.
+`--limit`, `--name` and `--no-search` count as test runs: they do not update the not-found list and they never send a "down" alert for missing songs.
 
 `--audit-only` still opens Spotify's page and your Apple session, so it needs `state.json`, but it adds nothing.
 
@@ -39,7 +35,7 @@ The tool only ever **adds** songs. It never deletes anything from your Apple pla
 1. Reads each public Spotify playlist page (all songs, not just the first 100).
 2. Finds songs it has not matched yet, trying the cheapest source first: Deezer ISRC, MusicBrainz ISRC, Apple ISRC lookup, Apple text search, then last-resort sources (at most once every 4 weeks per song).
 3. Adds new songs to the Apple playlist of the same name (it creates the playlist if needed).
-4. Prints a 1-for-1 audit line per playlist and writes `audit.txt` and `unavailable_review.csv`.
+4. Prints a 1-for-1 audit line per playlist and writes `audit.txt` and `not_found.csv`.
 
 How long (measured estimates, yours will differ):
 - Weekly run, 4 playlists: about 10 to 15 minutes.
@@ -53,19 +49,18 @@ You can stop with Ctrl+C and rerun. Progress is saved every 25 songs.
 After each playlist you see one line like this:
 
 ```
-The Real Hip Hop: 2020's: 1299 on Spotify, 0 added | audit: 1299 unique = IN 1245 + UNAVAILABLE 0 + PENDING 54 + MISSING 0; extra 0, dups 0
+The Real Hip Hop: 2020's: 1299 on Spotify, 0 added | audit: 1299 unique = IN 1245 + NOT FOUND 54 + MISSING 0; extra 0, dups 0
 ```
 
 - `1299 on Spotify`: songs found on the Spotify page.
 - `0 added`: songs added to Apple this run.
-- The four buckets add up to the unique Spotify total. Every song is in exactly one:
+- The three buckets add up to the unique Spotify total. Every song is in exactly one:
 
 | Bucket | Meaning | What you do |
 |---|---|---|
 | IN | The song is in your Apple playlist | Nothing |
-| PENDING | No Apple match found by any method; waiting for you to look | Do the review workflow |
-| UNAVAILABLE | You reviewed it and accepted it is not on Apple Music | Nothing |
-| MISSING | Unexpected: not matched and not on the review list | Look at `audit.txt`; run again |
+| NOT FOUND | No Apple match found by any method, so it is most likely not on Apple Music | Nothing. Optional: search it yourself using `not_found.csv` |
+| MISSING | Unexpected: not matched and not on the not-found list | Look at `audit.txt`; run again |
 
 - `extra`: songs in the Apple playlist that are not on Spotify (maybe removed from Spotify). The tool never deletes them.
 - `dups`: the same Apple song appears twice. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
@@ -76,36 +71,10 @@ Why some songs never match: some songs are genuinely not on Apple Music (Spotify
 
 In the project folder (or `data/` with Docker):
 
-- `audit.txt`: for each playlist, the totals, then every PENDING and MISSING song with a Spotify link, plus EXTRA songs and songs that appear twice on Spotify.
-- `unavailable_review.csv`: the songs still unmatched. Columns: `reviewed`, `title`, `artists`, `playlist`, `spotify_link`, `apple_search_link`. Open it in Excel or any spreadsheet.
+- `audit.txt`: for each playlist, the totals, then every NOT FOUND and MISSING song with a Spotify link, plus EXTRA songs and songs that appear twice on Spotify.
+- `not_found.csv`: the songs not found on Apple Music. Columns: `title`, `artists`, `playlist`, `spotify_link`, `apple_search_link`. Open it in Excel or any spreadsheet.
 - `cache.json` and others: the tool's memory. Safe to delete, but the next run is slow again.
 
-## The review workflow
+## Songs not found on Apple Music
 
-1. Run a full sync (`python sync.py`).
-2. Open `unavailable_review.csv`.
-3. Click the `apple_search_link` for a few songs. If you find a playable version on Apple Music, add it to the playlist by hand in the Music app.
-4. When you are happy with the rest, tell the tool:
-```bash
-python sync.py --confirm-unavailable
-```
-You should see `marked N songs as reviewed-unavailable`.
-
-From then on those songs count as UNAVAILABLE. New songs that cannot be matched show up as PENDING again, so nothing is dropped silently. Each unmatched song is retried against the slower sources every 4 weeks, and it leaves the list on its own if it starts matching.
-
-## Add a playlist
-
-1. Copy the Spotify playlist's link (Share, then Copy link to playlist). It must be public.
-2. Open `playlists.txt` (with Docker: `data/playlists.txt`) and paste the link on a new line. Add `| My Name` after it if you want your own Apple playlist name:
-```text
-https://open.spotify.com/playlist/YOUR_NEW_PLAYLIST | Optional custom name
-```
-3. Import only the new one first:
-```bash
-python sync.py --only YOUR_NEW_ID
-```
-The weekly run picks it up from then on.
-
-## Set cover art
-
-Apple's web API cannot set playlist covers or remove songs. Set a cover by hand in the Music app, using any image you like.
+Not every Spotify song exists on Apple Music (mostly independent releases), so every sync ends with a count such as `133 songs not found on Apple Music`. There is nothing you have to do about them. Each one is retried against the slower sources every 4 weeks and joins the playlist on its own if it starts matching. To check one yourself, open `not_found.csv` and click its `apple_search_link`; if you find a playable version, add it by hand in the Music app.
